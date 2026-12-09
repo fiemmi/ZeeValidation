@@ -15,3 +15,15 @@ int binwOOM (TH1F*h, float& binwidth) {//compute order of magnitude of bin width
   else return -1*n;
   
 }
+
+int getDecimals(double binwidth)
+{
+  if (binwidth <= 0) return 0;
+  // order of magnitude
+  int exp = (int)std::floor(std::log10(binwidth));
+  
+  // if binwidth >= 1 → no decimals needed
+  if (exp >= 0) return 0;
+  
+  return -exp + 1;
+}

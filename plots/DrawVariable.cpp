@@ -1,6 +1,6 @@
 #include "DrawVariable.h"
 
-void DrawVariable(TString VAR,TString YEAR,TString CAT,bool LOG,int iSyst,int REBIN,float XMIN,float XMAX,TString XTITLE,bool isINT,int XNDIV,bool PRINT)
+void DrawVariable(TString VAR,TString YEAR,TString CAT,bool LOG,int iSyst,int REBIN,float XMIN,float XMAX,float RATIOYMIN,float RATIOYMAX,TString XTITLE,TString SEL1,TString SEL2,TString SEL3,TString SEL4, bool isINT,int XNDIV,bool PRINT)
 {
   gROOT->ForceStyle();
   gROOT->SetBatch(kTRUE); //kTRUE ---> histos are not showed while drawn. You can avoid crashes with this
@@ -8,10 +8,10 @@ void DrawVariable(TString VAR,TString YEAR,TString CAT,bool LOG,int iSyst,int RE
   std::vector<TString> SAMPLE = {
     "Data_13TeV_UntaggedTag",
     "DYToLL_13TeV_UntaggedTag",
-    //"DYToLL_13TeV_UntaggedTag_SigmaEOverEShiftUp01sigma",
-    //"DYToLL_13TeV_UntaggedTag_SigmaEOverEShiftDown01sigma",
-    "DYToLL_13TeV_UntaggedTag_MCScaleNonLinearityUp",
-    "DYToLL_13TeV_UntaggedTag_MCScaleNonLinearityDown",
+    "DYToLL_13TeV_UntaggedTag_SigmaEOverEShiftUp01sigma",
+    "DYToLL_13TeV_UntaggedTag_SigmaEOverEShiftDown01sigma",
+    //"DYToLL_13TeV_UntaggedTag_MCScaleNonLinearityUp",
+    //"DYToLL_13TeV_UntaggedTag_MCScaleNonLinearityDown",
     "DYToLL_13TeV_UntaggedTag_MvaShiftUp01sigma",
     "DYToLL_13TeV_UntaggedTag_MvaShiftDown01sigma",
     "DYToLL_13TeV_UntaggedTag_MCScaleHighR9EBUp01sigma",
@@ -30,6 +30,7 @@ void DrawVariable(TString VAR,TString YEAR,TString CAT,bool LOG,int iSyst,int RE
     "DYToLL_13TeV_UntaggedTag_MCSmearLowR9EBRhoDown01sigma",
     "DYToLL_13TeV_UntaggedTag_MCSmearLowR9EERhoUp01sigma",
     "DYToLL_13TeV_UntaggedTag_MCSmearLowR9EERhoDown01sigma",
+    
   };
 
   TFile *inf[(int)SAMPLE.size()];
@@ -39,7 +40,9 @@ void DrawVariable(TString VAR,TString YEAR,TString CAT,bool LOG,int iSyst,int RE
   can->SetSupportGL(true); //support transparency
   
   for(int i=0;i<(int)SAMPLE.size();i++) {
-    inf[i] = TFile::Open("../histos_"+YEAR+"/makeHistos_output_"+SAMPLE.at(i)+"_"+YEAR+".root");
+    //std::cout << "../histos_"+YEAR+"/makeHistos_output_"+SAMPLE.at(i)+"_"+YEAR+".root" << std::endl;
+    inf[i] = TFile::Open("../histos_"+YEAR+"_massMeasurement_iJazZScales_v2_fixSmearings_PTWeightDerivedInHggPresel_regAfterCQR/makeHistos_output_"+SAMPLE.at(i)+"_"+YEAR+".root");
+    //std::cout << VAR+"_"+YEAR+"_"+CAT << std::endl;
     if (CAT == "") h[i] = (TH1F*)inf[i]->Get(VAR);
     else h[i] = (TH1F*)inf[i]->Get(VAR+"_"+YEAR+"_"+CAT);
     if (!h[i]) {
@@ -82,15 +85,15 @@ void DrawVariable(TString VAR,TString YEAR,TString CAT,bool LOG,int iSyst,int RE
     uncBandRatio->SetBinContent(ibin+1,1);
     uncBandRatio->SetBinError(ibin+1,binContent/h[1]->GetBinContent(ibin+1));
   }
-  uncBand_stat->SetFillColorAlpha(kOrange+2, 0.80);
-  uncBand->SetFillColorAlpha(kOrange+1, 0.80);
+  uncBand_stat->SetFillColorAlpha(kOrange+2, 0.70);
+  uncBand->SetFillColorAlpha(kOrange+1, 0.70);
   uncBand_stat->SetMarkerSize(0);
   uncBand->SetMarkerSize(0);
   uncBand_stat->Scale(h[0]->Integral()/uncBand_stat->Integral());
   uncBand->Scale(h[0]->Integral()/uncBand->Integral());
-  uncBandRatio_stat->SetFillColorAlpha(kOrange+2, 0.80);
+  uncBandRatio_stat->SetFillColorAlpha(kOrange+2, 0.70);
   uncBandRatio_stat->SetMarkerSize(0);
-  uncBandRatio->SetFillColorAlpha(kOrange+1, 0.80);
+  uncBandRatio->SetFillColorAlpha(kOrange+1, 0.70);
   uncBandRatio->SetMarkerSize(0);
   
   TH1F *hRatio = (TH1F*)h[0]->Clone("Ratio");
@@ -104,7 +107,7 @@ void DrawVariable(TString VAR,TString YEAR,TString CAT,bool LOG,int iSyst,int RE
   leg->SetTextSize(0.03);
   leg->AddEntry(h[0], "Data", "p");
   leg->AddEntry(h[1],"DY","F");
-  leg->AddEntry(uncBand, "stat+syst", "F");
+  leg->AddEntry(uncBand, "Stat. #oplus syst.", "F");
   
   can->SetBottomMargin(0.25);
   TH1F *hAux = (TH1F*)h[0]->Clone("aux");
@@ -126,23 +129,20 @@ void DrawVariable(TString VAR,TString YEAR,TString CAT,bool LOG,int iSyst,int RE
     hAux->GetYaxis()->SetRangeUser(0.5,2*m);
   }
   hAux->GetXaxis()->SetRangeUser(XMIN,XMAX);
-  //compute bin width
-  float binwidth;
-  int n = binwOOM(h[1], binwidth);
-  string unit;
-  if (XTITLE.Index("GeV")!=-1) unit = "GeV";
-  else unit = "";
-  if (n==0) hAux->GetYaxis()->SetTitle(TString::Format("Events / %1.0f %s",binwidth, unit.c_str()));
-  else if (n==-1) hAux->GetYaxis()->SetTitle(TString::Format("Events / %1.1f %s",binwidth, unit.c_str()));
-  else if (n==-2) hAux->GetYaxis()->SetTitle(TString::Format("Events / %1.2f %s",binwidth, unit.c_str()));
-  else if (n==-3) hAux->GetYaxis()->SetTitle(TString::Format("Events / %1.3f %s",binwidth, unit.c_str()));
-  else hAux->GetYaxis()->SetTitle(TString::Format("Events / %1.4f %s",binwidth, unit.c_str()));
+  double binwidth = h[0]->GetXaxis()->GetBinWidth(1);
+  int decimals = getDecimals(binwidth);
+  TString title;
+  if (XTITLE.Index("GeV") != -1)
+    title = TString::Format("Events / %.*g GeV", decimals, binwidth);
+  else
+    title = TString::Format("Events / %.*g", decimals, binwidth);
+  hAux->GetYaxis()->SetTitle(title);
   hAux->GetXaxis()->SetTitle("");
   hAux->GetXaxis()->SetLabelSize(0.0);
   hAux->Draw();
 
   h[1]->Draw("hist same");
-  uncBand_stat->Draw("same E2");
+  //uncBand_stat->Draw("same E2"); //uncomment to plot stat-only bands in main canvas
   uncBand->Draw("same E2");
   h[0]->Draw("sames EX0");
   
@@ -174,9 +174,7 @@ void DrawVariable(TString VAR,TString YEAR,TString CAT,bool LOG,int iSyst,int RE
   if (abs(mm-1)>0.4) mm = 0.4;
   hRatio->GetYaxis()->SetRangeUser(1-1.25*abs(1-mm),1+1.25*abs(1-mm));
   */
-  if (CAT.Index("ETg") != -1) hRatio->GetYaxis()->SetRangeUser(0.4, 1.6);
-  else if (CAT.Index("ETl") != -1) hRatio->GetYaxis()->SetRangeUser(0.8, 1.2);
-  else hRatio->GetYaxis()->SetRangeUser(0.4, 1.6);
+  hRatio->GetYaxis()->SetRangeUser(RATIOYMIN, RATIOYMAX);
   hRatio->GetYaxis()->SetNdivisions(505);
   hRatio->GetXaxis()->SetNdivisions(XNDIV);
   hRatio->GetYaxis()->SetLabelSize(0.03);
@@ -184,9 +182,25 @@ void DrawVariable(TString VAR,TString YEAR,TString CAT,bool LOG,int iSyst,int RE
     hRatio->GetXaxis()->CenterLabels();
   }
   hRatio->Draw("same EX0");
+  /*
+  TLine* line = new TLine(XMIN, 1, XMAX, 1); //line at 1 to guide the eyes in the ratio plot
+  line->SetLineStyle(2);
+  line->Draw("same");
+  */
   uncBandRatio_stat->Draw("same E2");
   uncBandRatio->Draw("same E2");
   hRatio->Draw("same EX0");
+
+  TLegend *legRatio = new TLegend(0.56,0.14,0.89,0.17);
+  legRatio->SetNColumns(2);
+  legRatio->SetFillColor(0);
+  legRatio->SetFillStyle(0);
+  legRatio->SetTextFont(42);
+  legRatio->SetTextSize(0.03);
+  legRatio->AddEntry(uncBandRatio_stat, "Stat.", "F");
+  legRatio->AddEntry(uncBandRatio,"Stat. #oplus syst.","F");
+  legRatio->Draw();
+
   
   TLatex CMS;
   CMS.SetTextFont(61);
@@ -211,19 +225,22 @@ void DrawVariable(TString VAR,TString YEAR,TString CAT,bool LOG,int iSyst,int RE
   if (CAT.Index("notEBEB") != -1) region = "notEBEB";
   else region = "EBEB";
   sel.SetTextSize(0.03);
-  sel.DrawLatexNDC(0.2, 0.8, region);
+  sel.DrawLatexNDC(0.2, 0.8, SEL1);
   TString ETcut;
   if (CAT.Index("ETg") != -1) ETcut = "E^{e}_{T} > 80 GeV";
   else ETcut = "E^{e}_{T} < 80 GeV";
-  sel.DrawLatexNDC(0.2, 0.76, ETcut);
+  sel.DrawLatexNDC(0.2, 0.76, SEL2);
   TString BDTcut;
   if (CAT.Index("BDTg") != -1) BDTcut = "diphotonBDT > 0.3";
   else BDTcut = "XXXXXX";
-  sel.DrawLatexNDC(0.2, 0.72, BDTcut);
+  sel.DrawLatexNDC(0.2, 0.72, SEL3);
+  TString selcut;
+  sel.DrawLatexNDC(0.2, 0.68, SEL4);
 
-  
   if (PRINT) {//save plots
     can->SaveAs(VAR+"_"+YEAR+"_"+CAT+".pdf");
     can->SaveAs(VAR+"_"+YEAR+"_"+CAT+".png");
+    //can->SaveAs("/eos/user/f/fiemmi/www/Hgg/Zee/massMeasurement_iJazZ_v2/"+YEAR+"_fixSmearings/"+VAR+"_"+YEAR+"_"+CAT+".pdf");
+    //can->SaveAs("/eos/user/f/fiemmi/www/Hgg/Zee/massMeasurement_iJazZ_v2/"+YEAR+"_fixSmearings/"+VAR+"_"+YEAR+"_"+CAT+".png");
   }
 }
